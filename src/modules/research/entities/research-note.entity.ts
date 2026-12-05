@@ -13,6 +13,7 @@ import { ApiProperty } from '@nestjs/swagger';
 export enum LlmProvider {
   OPENAI = 'openai',
   GEMINI = 'gemini',
+  ANTHROPIC = 'anthropic',
   ENSEMBLE = 'ensemble',
   MANUAL = 'manual',
 }

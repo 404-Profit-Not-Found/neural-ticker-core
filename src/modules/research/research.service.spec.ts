@@ -1534,12 +1534,31 @@ describe('ResearchService', () => {
         expect(mockUsersService.findById).not.toHaveBeenCalled();
       });
 
-      it('the system key when they have none — or when theirs cannot be decrypted (null)', async () => {
+      // No key is passed then: the provider uses the system keys itself, and
+      // can tell a user's own key (never moved to the billed key) from ours.
+      it('no key (the system keys) when they have none — or when theirs cannot be decrypted (null)', async () => {
         arrange('user-1');
 
         await service.processTicket('42');
 
-        expect(usedKey()).toBe(process.env.GEMINI_API_KEY);
+        expect(usedKey()).toBeUndefined();
+      });
+
+      it('never hands the user’s Gemini key to another provider', async () => {
+        arrange('user-1');
+        mockRepo.findOne.mockResolvedValue({
+          id: '42',
+          tickers: ['NVDA'],
+          question: 'q',
+          quality: 'deep',
+          provider: 'anthropic',
+          user_id: 'user-1',
+        });
+        mockUsersService.getUserLlmKey.mockResolvedValue('PERSONAL-KEY');
+
+        await service.processTicket('42');
+
+        expect(usedKey()).toBeUndefined();
       });
 
       it('the system key for system research, without looking anything up', async () => {
@@ -1548,7 +1567,7 @@ describe('ResearchService', () => {
         await service.processTicket('42');
 
         expect(mockUsersService.getUserLlmKey).not.toHaveBeenCalled();
-        expect(usedKey()).toBe(process.env.GEMINI_API_KEY);
+        expect(usedKey()).toBeUndefined();
       });
     });
 

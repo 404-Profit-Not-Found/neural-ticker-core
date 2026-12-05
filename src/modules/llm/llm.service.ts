@@ -2,7 +2,14 @@ import { Injectable, BadRequestException, Logger } from '@nestjs/common';
 import { asLlmUnavailable } from './llm-unavailable.exception';
 import { OpenAiProvider } from './providers/openai.provider';
 import { GeminiProvider } from './providers/gemini.provider';
-import { ResearchPrompt, ResearchResult, QualityTier } from './llm.types';
+import { AnthropicProvider } from './providers/anthropic.provider';
+import {
+  LlmProviderName,
+  ResearchPrompt,
+  ResearchResult,
+  QualityTier,
+} from './llm.types';
+import { ConfigService } from '@nestjs/config';
 
 import { jsonToToon } from 'toon-parser';
 
@@ -13,7 +20,24 @@ export class LlmService {
   constructor(
     private readonly openAiProvider: OpenAiProvider,
     private readonly geminiProvider: GeminiProvider,
+    private readonly anthropicProvider: AnthropicProvider,
+    private readonly configService: ConfigService,
   ) {}
+
+  /**
+   * The provider for background work (extraction, scoring, summaries,
+   * recommendations, scans): LLM_WORKER_PROVIDER, default Claude. Without an
+   * ANTHROPIC_API_KEY it stays on Gemini, so nothing breaks before the key is
+   * set.
+   */
+  getWorkerProvider(): 'anthropic' | 'gemini' {
+    const wanted =
+      this.configService.get<string>('llm.workerProvider') ?? 'anthropic';
+    if (wanted === 'anthropic' && this.anthropicProvider.isConfigured()) {
+      return 'anthropic';
+    }
+    return 'gemini';
+  }
 
   /**
    * Every LLM call in the app goes through here. A failure that means "no LLM
@@ -36,12 +60,29 @@ export class LlmService {
   }
 
   private async dispatch(prompt: ResearchPrompt): Promise<ResearchResult> {
-    const provider = prompt.provider || 'openai';
+    let provider: LlmProviderName = prompt.provider || 'openai';
 
-    // "Free-only" means no billed spend at all. Gemini honours it by staying
-    // on the free key; OpenAI has no free tier, so a free-only call must not
-    // reach it (or the ensemble, which includes it).
-    if (prompt.freeOnly === true && provider !== 'gemini') {
+    // Claude asked for but not configured: background callers fall back to
+    // Gemini rather than failing (interactive Opus/Sonnet research has no
+    // such fallback — the provider answers "not configured").
+    if (
+      provider === 'anthropic' &&
+      !this.anthropicProvider.isConfigured() &&
+      prompt.quality !== 'deep' &&
+      prompt.quality !== 'high'
+    ) {
+      provider = 'gemini';
+    }
+
+    // "Free-only" = background work nobody paid for. Gemini honours it by
+    // staying on the free key; Claude by staying on the cheap worker models
+    // under the daily background cap. OpenAI has neither, so a free-only call
+    // must not reach it (or the ensemble, which includes it).
+    if (
+      prompt.freeOnly === true &&
+      provider !== 'gemini' &&
+      provider !== 'anthropic'
+    ) {
       throw new BadRequestException(
         `A free-only LLM call cannot use the billed provider "${provider}"`,
       );
@@ -71,6 +112,8 @@ export class LlmService {
         return this.openAiProvider.generate(optimizedPrompt);
       case 'gemini':
         return this.geminiProvider.generate(optimizedPrompt);
+      case 'anthropic':
+        return this.anthropicProvider.generate(optimizedPrompt);
       case 'ensemble': {
         // Simple ensemble: run both, return combined.
         const [openaiRes, geminiRes] = await Promise.allSettled([
@@ -125,10 +168,20 @@ export class LlmService {
   }
 
   private resolveModelKey(key: string): {
-    provider: 'openai' | 'gemini' | 'ensemble';
+    provider: LlmProviderName;
     quality: QualityTier;
   } {
     const k = key.toLowerCase();
+
+    // Claude
+    if (k.startsWith('claude-opus') || k === 'opus')
+      return { provider: 'anthropic', quality: 'deep' };
+    if (k.startsWith('claude-sonnet') || k === 'sonnet')
+      return { provider: 'anthropic', quality: 'medium' };
+    if (k.startsWith('claude-haiku') || k === 'haiku')
+      return { provider: 'anthropic', quality: 'low' };
+    if (k === 'anthropic' || k === 'claude' || k === 'worker')
+      return { provider: this.getWorkerProvider(), quality: 'low' };
 
     if (k === 'gemini-2.5-flash-lite' || k === 'gemini-3.5-flash-lite')
       return { provider: 'gemini', quality: 'low' };
@@ -141,6 +194,8 @@ export class LlmService {
     )
       return { provider: 'gemini', quality: 'medium' };
     if (
+      k === 'gemini-4-neon' ||
+      k === 'neon' ||
       k === 'gemini-4-argon' ||
       k === 'gemini-3-pro-preview' ||
       k === 'gemini-3-pro' ||
@@ -163,12 +218,12 @@ export class LlmService {
 
     if (k === 'ensemble') return { provider: 'ensemble', quality: 'deep' };
 
-    return { provider: 'gemini', quality: 'medium' };
+    return { provider: this.getWorkerProvider(), quality: 'medium' };
   }
 
   async generateText(
     promptText: string,
-    modelOrProvider: string = 'gemini',
+    modelOrProvider: string = 'worker',
   ): Promise<string> {
     const resolved = this.resolveModelKey(modelOrProvider);
     const result = await this.generateResearch({

@@ -17,7 +17,7 @@ export class GeminiProvider implements ILlmProvider {
   private client: GoogleGenAI;
 
   private readonly defaultModels = {
-    deep: 'gemini-4-argon',
+    deep: 'gemini-4-neon',
     medium: 'gemini-3.8-flash',
     low: GEMINI_FLASH_LITE_MODEL,
     extraction: GEMINI_FLASH_LITE_MODEL,
@@ -65,7 +65,11 @@ export class GeminiProvider implements ILlmProvider {
 
     const modelName = this.resolveModel(prompt.quality);
     const isGemma = this.gemmaModels.has(modelName);
-    const isArgon = modelName.startsWith('gemini-4-argon');
+    // Gemini 4 Neon (replaced Argon as the deep tier) and Argon both take
+    // thinking levels, not a token budget.
+    const isArgon =
+      modelName.startsWith('gemini-4-argon') ||
+      modelName.startsWith('gemini-4-neon');
     const isThinkingModel =
       !isGemma &&
       (isArgon || modelName.includes('thinking') || modelName.includes('pro'));
@@ -180,6 +184,9 @@ export class GeminiProvider implements ILlmProvider {
     // Cron / background research must stay on the free key: never escalate to
     // the billed secondary key on a 429.
     const freeOnly = prompt.freeOnly === true || prompt.quality === 'cron';
+    // A user who brought their own key pays for their own calls: never move
+    // them onto our billed secondary key.
+    const isUserKey = !!prompt.apiKey;
     let hasSwitchedToSecondary = false;
     let activeApiKey = apiKey;
     let activeClient = client;
@@ -218,11 +225,12 @@ export class GeminiProvider implements ILlmProvider {
     const triedOnCurrentKey = new Set<string>();
 
     // CRITICAL: models with no free tier are gated behind the Secondary (Billed)
-    // Key: the gemini-3 "-preview" models, and Gemini 4 Argon (GA, but paid-only
-    // — it has no "-preview" suffix, so it needs its own check).
+    // Key: the gemini-3 "-preview" models, and Gemini 4 Neon / Argon (GA, but
+    // paid-only — no "-preview" suffix, so they need their own check).
     const isBilledOnlyModel = (m: string) =>
       (m.startsWith('gemini-3') && m.endsWith('-preview')) ||
-      m.startsWith('gemini-4-argon');
+      m.startsWith('gemini-4-argon') ||
+      m.startsWith('gemini-4-neon');
     const isGatedPreviewModel = isBilledOnlyModel(currentModel);
     if (isGatedPreviewModel && freeOnly) {
       // A free-only call never uses the billed key — not even for a model that
@@ -233,7 +241,8 @@ export class GeminiProvider implements ILlmProvider {
     } else if (
       isGatedPreviewModel &&
       !hasSwitchedToSecondary &&
-      secondaryApiKey
+      secondaryApiKey &&
+      !isUserKey
     ) {
       this.logger.warn(
         `${currentModel} is restricted on Free Key. Switching to SECONDARY API KEY immediately.`,
@@ -278,6 +287,7 @@ export class GeminiProvider implements ILlmProvider {
         // before hitting the cap.
         if (
           !hasSwitchedToSecondary &&
+          !isUserKey &&
           !isLocalTextTask &&
           freeModels.includes(currentModel)
         ) {
@@ -319,9 +329,9 @@ export class GeminiProvider implements ILlmProvider {
           // Free-only (cron/background) work must NEVER touch the billed
           // secondary key. Once free models are exhausted, fail fast and let
           // the daily budget gate hold the cron back until quota resets.
-          if (freeOnly && !hasSwitchedToSecondary) {
+          if ((freeOnly || isUserKey) && !hasSwitchedToSecondary) {
             this.logger.warn(
-              `Gemini 429 for ${currentModel} (free-only). Free models exhausted — not escalating to the billed key.`,
+              `Gemini 429 for ${currentModel} (${isUserKey ? "user's own key" : 'free-only'}). Free models exhausted — not escalating to the billed key.`,
             );
             throw err;
           }

@@ -269,7 +269,7 @@ export function useTickerResearch(symbol?: string) {
 export function useTriggerResearch() {
     const queryClient = useQueryClient();
     return useMutation({
-        mutationFn: async ({ symbol, provider, quality, question }: { symbol: string; provider?: 'openai' | 'gemini' | 'ensemble'; quality?: 'low' | 'medium' | 'high' | 'deep'; question?: string }) => {
+        mutationFn: async ({ symbol, provider, quality, question }: { symbol: string; provider?: 'openai' | 'gemini' | 'anthropic' | 'ensemble'; quality?: 'low' | 'medium' | 'high' | 'deep'; question?: string }) => {
             const res = await api.post('/research/ask', {
                 tickers: [symbol],
                 question: question || `Deep dive analysis into ${symbol}`,

@@ -1,3 +1,5 @@
+export type LlmProviderName = 'openai' | 'gemini' | 'anthropic' | 'ensemble';
+
 export type QualityTier =
   | 'low'
   | 'medium'
@@ -16,19 +18,20 @@ export interface ResearchPrompt {
   style?: string;
   maxTokens?: number;
   quality?: QualityTier;
-  provider?: 'openai' | 'gemini' | 'ensemble';
+  provider?: LlmProviderName;
   apiKey?: string;
   /**
-   * When true (implied for `quality: 'cron'`), the call must stay on the free
-   * primary key: on a 429 it falls back across free models but NEVER escalates
-   * to the billed secondary key. Used by background/cron research to protect
-   * the free quota and guarantee zero billed spend.
+   * Background work nobody paid for (implied for `quality: 'cron'`).
+   * Gemini: the call stays on the free primary key and NEVER escalates to the
+   * billed secondary key. Claude (no free tier): allowed only on the cheap
+   * worker models (Haiku / Sonnet, never Opus) and counted against the daily
+   * background cap (LLM_DAILY_FREE_LIMIT).
    */
   freeOnly?: boolean;
 }
 
 export interface ResearchResult {
-  provider: 'openai' | 'gemini' | 'ensemble';
+  provider: LlmProviderName;
   models: string[];
   answerMarkdown: string;
   citations?: string[];

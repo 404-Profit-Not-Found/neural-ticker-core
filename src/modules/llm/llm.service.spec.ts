@@ -4,16 +4,22 @@ import { BadRequestException } from '@nestjs/common';
 import { LlmService } from './llm.service';
 import { GeminiProvider } from './providers/gemini.provider';
 import { OpenAiProvider } from './providers/openai.provider';
+import { AnthropicProvider } from './providers/anthropic.provider';
+import { ConfigService } from '@nestjs/config';
 import { QualityTier } from './llm.types';
 
 describe('LlmService', () => {
   let service: LlmService;
   let geminiGenerate: jest.Mock;
   let openAiGenerate: jest.Mock;
+  let anthropicGenerate: jest.Mock;
+  let anthropicConfigured: boolean;
 
   beforeEach(async () => {
     geminiGenerate = jest.fn();
     openAiGenerate = jest.fn();
+    anthropicGenerate = jest.fn();
+    anthropicConfigured = true;
 
     const module: TestingModule = await Test.createTestingModule({
       providers: [
@@ -25,6 +31,17 @@ describe('LlmService', () => {
         {
           provide: OpenAiProvider,
           useValue: { generate: openAiGenerate },
+        },
+        {
+          provide: AnthropicProvider,
+          useValue: {
+            generate: anthropicGenerate,
+            isConfigured: () => anthropicConfigured,
+          },
+        },
+        {
+          provide: ConfigService,
+          useValue: { get: () => undefined },
         },
       ],
     }).compile();
@@ -44,6 +61,70 @@ describe('LlmService', () => {
       numericContext: {},
       quality: 'medium' as QualityTier,
     };
+
+    it('routes to Claude when anthropic is asked for', async () => {
+      anthropicGenerate.mockResolvedValue({
+        answerMarkdown: 'claude',
+        models: ['claude-sonnet-5-5'],
+      });
+
+      const result = await service.generateResearch({
+        ...basePrompt,
+        provider: 'anthropic',
+      });
+
+      expect(result.answerMarkdown).toBe('claude');
+      expect(geminiGenerate).not.toHaveBeenCalled();
+    });
+
+    it('passes a free-only background call to Claude with the flag intact', async () => {
+      anthropicGenerate.mockResolvedValue({ answerMarkdown: 'ok', models: [] });
+
+      await service.generateResearch({
+        ...basePrompt,
+        quality: 'scoring',
+        provider: 'anthropic',
+        freeOnly: true,
+      });
+
+      expect(anthropicGenerate).toHaveBeenCalledWith(
+        expect.objectContaining({ freeOnly: true }),
+      );
+    });
+
+    it('keeps background work on Gemini while ANTHROPIC_API_KEY is not set', async () => {
+      anthropicConfigured = false;
+      geminiGenerate.mockResolvedValue({
+        answerMarkdown: 'gemini',
+        models: [],
+      });
+
+      const result = await service.generateResearch({
+        ...basePrompt,
+        quality: 'summary',
+        provider: 'anthropic',
+      });
+
+      expect(result.answerMarkdown).toBe('gemini');
+      expect(anthropicGenerate).not.toHaveBeenCalled();
+      expect(service.getWorkerProvider()).toBe('gemini');
+    });
+
+    it('does not quietly swap a chosen Opus research run for Gemini', async () => {
+      anthropicConfigured = false;
+      anthropicGenerate.mockRejectedValue(
+        new LlmUnavailableException('not_configured'),
+      );
+
+      await expect(
+        service.generateResearch({
+          ...basePrompt,
+          quality: 'deep',
+          provider: 'anthropic',
+        }),
+      ).rejects.toBeInstanceOf(LlmUnavailableException);
+      expect(geminiGenerate).not.toHaveBeenCalled();
+    });
 
     it('should route to OpenAI if provider specified', async () => {
       const prompt = { ...basePrompt, provider: 'openai' as const };

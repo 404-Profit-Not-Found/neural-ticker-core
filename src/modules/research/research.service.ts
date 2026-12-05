@@ -123,7 +123,7 @@ export class ResearchService implements OnModuleInit {
     userId: string | null, // Nullable for system jobs
     tickers: string[],
     question: string,
-    provider: 'openai' | 'gemini' | 'ensemble' = 'gemini',
+    provider: 'openai' | 'gemini' | 'anthropic' | 'ensemble' = 'gemini',
     quality: QualityTier = 'deep',
   ): Promise<ResearchNote> {
     const note = this.noteRepo.create({
@@ -366,13 +366,16 @@ export class ResearchService implements OnModuleInit {
         apiKey =
           (await this.usersService.getUserLlmKey(note.user_id)) ?? undefined;
       }
-      // Fallback to System Default if User Key missing
-      if (!apiKey) {
-        apiKey = process.env.GEMINI_API_KEY;
-        this.logger.log(`Using System Default Key for ticket ${id}`);
-      } else {
-        this.logger.log(`Using User Key for ticket ${id}`);
+      // No user key: pass none, and the provider uses the system keys. (This
+      // used to pass GEMINI_API_KEY here, which made every call look like a
+      // user's own key to the provider.) The stored key is a Gemini key, so
+      // it only goes to Gemini.
+      if (note.provider !== LlmProvider.GEMINI) {
+        apiKey = undefined;
       }
+      this.logger.log(
+        `Using ${apiKey ? 'User' : 'System Default'} Key for ticket ${id}`,
+      );
 
       // 3. Call LLM
       const dataRequirements = `
@@ -901,7 +904,7 @@ You MUST include a "Risk/Reward Profile" section at the end of your report with 
           tickers: [ticker],
           numericContext: {},
           quality: 'extraction' as QualityTier,
-          provider: 'gemini',
+          provider: 'anthropic', // worker model; Gemini if Claude is off
           maxTokens: 1000,
           ...(freeOnly ? { freeOnly: true } : {}),
         });
@@ -1065,8 +1068,8 @@ Title:`;
         question: titlePrompt,
         tickers: [],
         numericContext: {},
-        quality: 'scoring' as QualityTier, // Flash Lite tier: cheap, no search
-        provider: 'gemini',
+        quality: 'scoring' as QualityTier, // worker tier: cheap, no search
+        provider: 'anthropic',
         maxTokens: 50,
         ...(freeOnly ? { freeOnly: true } : {}),
       });
@@ -1302,18 +1305,18 @@ Title:`;
     if (!/^[A-Z0-9.-]{1,10}$/.test(symbol)) {
       throw new BadRequestException(`Invalid symbol: ${symbol}`);
     }
-    // Step 1: Gemini Flash with googleSearch fetches fresh news
+    // Step 1: the worker research model (web search) fetches fresh news
     const searchPrompt = `Find the 5 most important news items, earnings, analyst actions, or filings from the past 7 days for ${symbol}. Include source URLs.`;
     const searchResult = await this.llmService.generateResearch({
       question: searchPrompt,
       tickers: [symbol],
       numericContext: {},
-      quality: 'medium', // Gemini Flash with search grounding (1.5K/day)
-      provider: 'gemini',
+      quality: 'medium', // Sonnet with web search (Gemini Flash if Claude is off)
+      provider: 'anthropic',
       maxTokens: 2000,
     });
 
-    // Step 2: flash-lite summarizes the gathered content (no search needed)
+    // Step 2: the cheap worker model summarizes it (no search needed)
     const summaryPrompt = `Based on the news items below, produce a tight 4-bullet summary for ${symbol} investors. Each bullet: one fact + 1-line implication.
 
 NEWS:
@@ -1329,8 +1332,8 @@ OUTPUT (strict Markdown):
       question: summaryPrompt,
       tickers: [symbol],
       numericContext: {},
-      quality: 'summary', // Flash Lite tier: cheap, no search
-      provider: 'gemini',
+      quality: 'summary', // worker tier: cheap, no search
+      provider: 'anthropic',
       maxTokens: 600,
     });
 
@@ -1767,7 +1770,7 @@ OUTPUT (strict Markdown):
         tickers: symbols,
         numericContext: {},
         quality: 'medium',
-        provider: 'gemini',
+        provider: 'anthropic',
         freeOnly: true,
       });
 

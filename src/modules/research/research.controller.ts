@@ -95,22 +95,22 @@ export class AskResearchDto {
   question: string;
 
   @ApiProperty({
-    enum: ['openai', 'gemini', 'ensemble'],
+    enum: ['openai', 'gemini', 'anthropic', 'ensemble'],
     required: false,
     default: 'gemini',
     description:
-      'The LLM provider to use. "gemini" is recommended for best reasoning.',
+      'The LLM provider. Research options: "anthropic" + "deep" = Claude Opus 5.5, "gemini" + "deep" = Gemini 4 Neon (both Pro), "anthropic" + "medium" = Claude Sonnet 5.5 (free tier).',
   })
-  @IsEnum(['openai', 'gemini', 'ensemble'])
+  @IsEnum(['openai', 'gemini', 'anthropic', 'ensemble'])
   @IsOptional()
-  provider?: 'openai' | 'gemini' | 'ensemble';
+  provider?: 'openai' | 'gemini' | 'anthropic' | 'ensemble';
 
   @ApiProperty({
     enum: ['low', 'medium', 'high', 'deep'],
     required: false,
     default: 'medium',
     description:
-      'Depth of analysis. "deep" triggers the slow-thinking Gemini model with web search capabilities.',
+      'Depth of analysis. "deep" runs the premium model of the chosen provider (Claude Opus 5.5 or Gemini 4 Neon) with web search.',
   })
   @IsEnum(['low', 'medium', 'high', 'deep'])
   @IsOptional()

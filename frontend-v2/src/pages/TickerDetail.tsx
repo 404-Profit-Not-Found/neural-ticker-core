@@ -178,7 +178,7 @@ export function TickerDetail() {
     const deleteResearchMutation = useDeleteResearch();
     const deleteCommentMutation = useDeleteComment();
 
-    const handleTriggerResearch = (opts?: { provider?: 'gemini' | 'openai' | 'ensemble'; quality?: 'low' | 'medium' | 'high' | 'deep'; question?: string; modelKey?: string }) => {
+    const handleTriggerResearch = (opts?: { provider?: 'gemini' | 'anthropic' | 'openai' | 'ensemble'; quality?: 'low' | 'medium' | 'high' | 'deep'; question?: string; modelKey?: string }) => {
         if (!symbol) return;
         setLocalResearchRunning(true);
         const newPlaceholderId = `pending-${Date.now()}`;

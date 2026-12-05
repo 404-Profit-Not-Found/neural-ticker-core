@@ -88,8 +88,8 @@ export class QualityScoringService {
     try {
       const result = await this.llmService.generateResearch({
         question: prompt,
-        quality: 'scoring', // Flash Lite tier: cheap, 10M TPM, 1M context, no search
-        provider: 'gemini',
+        quality: 'scoring', // worker tier (Haiku; Gemini Flash Lite if Claude is off)
+        provider: 'anthropic',
         tickers: [],
         numericContext: {},
         ...(options.freeOnly ? { freeOnly: true } : {}),

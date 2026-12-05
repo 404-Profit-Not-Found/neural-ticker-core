@@ -10,7 +10,7 @@ import { Textarea } from '../ui/textarea';
 import { MODEL_OPTIONS, type ModelTier } from './model-options';
 
 interface RunAnalysisDialogProps {
-    onTrigger: (options: { provider: 'gemini' | 'openai' | 'ensemble'; quality: ModelTier; question?: string; modelKey: string }) => void;
+    onTrigger: (options: { provider: 'gemini' | 'anthropic' | 'openai' | 'ensemble'; quality: ModelTier; question?: string; modelKey: string }) => void;
     isAnalyzing: boolean;
     defaultTicker?: string;
     /** The element that opens the dialog (a button). */
@@ -48,11 +48,8 @@ export function RunAnalysisDialog({ onTrigger, isAnalyzing, defaultTicker, trigg
     const { user } = useAuth();
     const isPro = user?.tier === 'pro' || user?.role === 'admin';
 
-    const getModelCost = (key: string, quality: ModelTier) => {
-        if (key === 'gemini-3.5-flash-lite' || key === 'gemini-3.1-flash-lite') return 1;
-        if (key === 'gemini-2.5-flash-lite') return 1;
-        if (key === 'gemini-3.8-flash' || key === 'gemini-3.5-flash') return 2;
-        if (key === 'gpt-4.1-mini') return 1;
+    // Mirrors the backend (CreditService.getResearchCost): deep = 5, else 1.
+    const getModelCost = (quality: ModelTier) => {
         return quality === 'deep' ? 5 : 1;
     };
 
@@ -101,7 +98,7 @@ export function RunAnalysisDialog({ onTrigger, isAnalyzing, defaultTicker, trigg
                     {MODEL_OPTIONS.map((model) => {
                         const isLocked = model.quality === 'deep' && !isPro;
                         const isSelected = selectedModelKey === model.key && !isLocked;
-                        const cost = getModelCost(model.key, model.quality);
+                        const cost = getModelCost(model.quality);
                         return (
                             <button
                                 key={model.key}
