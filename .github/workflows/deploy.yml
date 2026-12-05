@@ -58,6 +58,7 @@ jobs:
           region: ${{ env.REGION }}
           image: ${{ env.IMAGE_TAG }}
           # flags: '--allow-unauthenticated' # Moved to bottom combined with other flags
+          # GCP_SA_KEY and ANTHROPIC_API_KEY are mounted via Google Secret Manager (preserved by merge strategy)
           env_vars: |
              NODE_ENV=production
              RUN_MIGRATIONS=false
@@ -68,7 +69,6 @@ jobs:
              GEMINI_API_KEY_SECONDARY=${{ secrets.GEMINI_API_KEY_SECONDARY }}
              JWT_SECRET=${{ secrets.JWT_SECRET }}
              FIREBASE_PROJECT_ID=${{ secrets.FIREBASE_PROJECT_ID }}
-             GCP_SA_KEY=${{ secrets.GCP_SA_KEY }}
              CRON_SECRET=${{ secrets.CRON_SECRET }}
              GOOGLE_CALLBACK_URL=${{ secrets.GOOGLE_CALLBACK_URL }}
              GOOGLE_CLIENT_ID=${{ secrets.GOOGLE_CLIENT_ID }}
