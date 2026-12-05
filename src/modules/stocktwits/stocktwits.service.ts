@@ -761,7 +761,9 @@ export class StockTwitsService {
       let quality: 'low' | 'medium' | 'high' | 'deep' =
         options.quality || 'medium';
       if (options.model) {
-        if (options.model.includes('lite')) quality = 'low';
+        if (options.model.includes('opus')) quality = 'deep';
+        else if (options.model.includes('haiku')) quality = 'low';
+        else if (options.model.includes('lite')) quality = 'low';
         else if (options.model.includes('pro')) quality = 'deep';
         else if (options.model.includes('flash')) quality = 'medium';
       }
@@ -772,10 +774,11 @@ export class StockTwitsService {
           tickers: [symbol],
           numericContext: {},
           style: 'concise',
-          provider: (options.model?.includes('gpt') ? 'openai' : 'gemini') as
-            | 'gemini'
-            | 'openai'
-            | 'ensemble',
+          provider: options.model?.includes('gpt')
+            ? 'openai'
+            : options.model?.includes('claude')
+              ? 'anthropic'
+              : 'gemini',
           quality: quality,
         });
 

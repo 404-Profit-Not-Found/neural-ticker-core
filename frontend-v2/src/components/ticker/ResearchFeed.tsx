@@ -23,7 +23,7 @@ const AVERAGE_RESEARCH_DURATION_LABEL = '0:45';
 
 interface ResearchFeedProps {
     research: ResearchItem[];
-    onTrigger: (options: { provider: 'gemini' | 'openai' | 'ensemble'; quality: ModelTier; question?: string; modelKey: string }) => void;
+    onTrigger: (options: { provider: 'gemini' | 'anthropic' | 'openai' | 'ensemble'; quality: ModelTier; question?: string; modelKey: string }) => void;
     isAnalyzing: boolean;
     onDelete?: (id: string) => void;
     defaultTicker?: string;

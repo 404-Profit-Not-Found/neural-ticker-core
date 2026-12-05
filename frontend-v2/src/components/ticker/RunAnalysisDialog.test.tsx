@@ -54,14 +54,14 @@ describe('RunAnalysisDialog', () => {
 
   it('runs the selected model with its default question for the ticker', () => {
     const { onTrigger, dialog } = openDialog();
-    fireEvent.click(within(dialog).getByRole('radio', { name: /Gemini 3\.8 Flash/ }));
-    fireEvent.click(within(dialog).getByRole('button', { name: 'Run Gemini 3.8 Flash' }));
+    fireEvent.click(within(dialog).getByRole('radio', { name: /Claude Sonnet 5\.5/ }));
+    fireEvent.click(within(dialog).getByRole('button', { name: 'Run Claude Sonnet 5.5' }));
 
     expect(onTrigger).toHaveBeenCalledWith({
-      provider: 'gemini',
+      provider: 'anthropic',
       quality: 'medium',
       question: 'Give me a concise but detailed analysis for NVDA',
-      modelKey: 'gemini-3.8-flash',
+      modelKey: 'claude-sonnet-5-5',
     });
     expect(screen.queryByRole('dialog')).toBeNull();
   });
@@ -81,15 +81,19 @@ describe('RunAnalysisDialog', () => {
   it('locks the deep model for free users and says why', () => {
     (useAuth as Mock).mockReturnValue({ user: { id: 'u1', tier: 'free', role: 'user' } });
     const { dialog } = openDialog();
-    const pro = within(dialog).getByRole('radio', { name: /Gemini 4 Argon/ });
-    expect(pro).toBeDisabled();
-    expect(pro).toHaveTextContent('Available on the Pro plan.');
+    for (const name of [/Claude Opus 5\.5/, /Gemini 4 Neon/]) {
+      const pro = within(dialog).getByRole('radio', { name });
+      expect(pro).toBeDisabled();
+      expect(pro).toHaveTextContent('Available on the Pro plan.');
+    }
+    expect(within(dialog).getByRole('radio', { name: /Claude Sonnet 5\.5/ })).not.toBeDisabled();
   });
 
   it('shows what each model costs', () => {
     const { dialog } = openDialog();
-    expect(within(dialog).getByRole('radio', { name: /Gemini 3\.5 Flash Lite/ })).toHaveTextContent('1 credit');
-    expect(within(dialog).getByRole('radio', { name: /Gemini 4 Argon/ })).toHaveTextContent('5 credits');
+    expect(within(dialog).getByRole('radio', { name: /Claude Sonnet 5\.5/ })).toHaveTextContent('1 credit');
+    expect(within(dialog).getByRole('radio', { name: /Claude Opus 5\.5/ })).toHaveTextContent('5 credits');
+    expect(within(dialog).getByRole('radio', { name: /Gemini 4 Neon/ })).toHaveTextContent('5 credits');
   });
 
   it('can be cancelled', () => {

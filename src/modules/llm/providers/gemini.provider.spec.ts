@@ -104,7 +104,7 @@ describe('GeminiProvider', () => {
       expect(GoogleGenAI).toHaveBeenCalledWith({ apiKey: 'user-key' });
     });
 
-    it('should use gemini-4-argon for "deep" quality', async () => {
+    it('should use gemini-4-neon for "deep" quality', async () => {
       mockGenerateContent.mockResolvedValue({
         text: 'Deep Response',
         candidates: [],
@@ -114,10 +114,10 @@ describe('GeminiProvider', () => {
 
       expect(mockGenerateContent).toHaveBeenCalledWith(
         expect.objectContaining({
-          model: 'gemini-4-argon',
+          model: 'gemini-4-neon',
           config: expect.objectContaining({
             tools: expect.arrayContaining([{ googleSearch: {} }]),
-            // Argon takes thinking levels, not a token budget.
+            // Neon (like Argon) takes thinking levels, not a token budget.
             thinkingConfig: { includeThoughts: true },
           }),
         }),
@@ -453,6 +453,33 @@ describe('GeminiProvider', () => {
           quality: 'deep',
           freeOnly: true,
         });
+
+        expect(usedBilledKey()).toBe(false);
+      });
+
+      // A user who brought their own key pays for their own calls: we never
+      // move them onto our billed key.
+      it("a user's own key — a paid-only model stays on their key", async () => {
+        mockGenerateContent.mockResolvedValue({ text: 'ok', candidates: [] });
+
+        await provider.generate({
+          ...validPrompt,
+          quality: 'deep',
+          apiKey: 'user-key',
+        });
+
+        expect(usedBilledKey()).toBe(false);
+        expect(mockGenerateContent).toHaveBeenCalledWith(
+          expect.objectContaining({ model: 'gemini-4-neon' }),
+        );
+      });
+
+      it("a user's own key — fails instead of falling through to the billed key on 429", async () => {
+        exhaustFreeModelsThenSucceed();
+
+        await expect(
+          provider.generate({ ...validPrompt, apiKey: 'user-key' }),
+        ).rejects.toEqual(quota);
 
         expect(usedBilledKey()).toBe(false);
       });

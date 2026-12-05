@@ -1452,7 +1452,7 @@ Keep total under 150 words. Be direct, no boilerplate.`;
       tickers: portfolio.map((p) => p.symbol),
       numericContext: {},
       quality: 'recommendation',
-      provider: 'gemini',
+      provider: 'anthropic', // worker model; Gemini if Claude is off
       maxTokens: 400,
     });
 

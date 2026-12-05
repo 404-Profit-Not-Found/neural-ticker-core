@@ -67,9 +67,10 @@ export default () => {
         // 'medium' = the balanced "flash" tier. gemini-3.8-flash has no
         // '-preview' suffix, so it runs on the primary (free) key.
         medium: process.env.GEMINI_MODEL_MEDIUM || 'gemini-3.8-flash',
-        // 'deep' = the premium tier: Gemini 4 Argon. It has no free tier, so the
-        // provider always routes it to the billed (secondary) key.
-        deep: process.env.GEMINI_MODEL_DEEP || 'gemini-4-argon',
+        // 'deep' = the premium tier: Gemini 4 Neon (replaces Gemini 4 Argon).
+        // It has no free tier, so the provider routes it to the billed
+        // (secondary) key — unless the user brought their own key.
+        deep: process.env.GEMINI_MODEL_DEEP || 'gemini-4-neon',
         extraction:
           process.env.GEMINI_MODEL_EXTRACTION || GEMINI_FLASH_LITE_MODEL,
         // Local text tasks (summarize / score / recommend over text already in
@@ -84,7 +85,30 @@ export default () => {
         scoring: GEMINI_FLASH_LITE_MODEL,
       },
     },
+    anthropic: {
+      // Claude: the background worker models (Haiku, Sonnet) and the Opus /
+      // Sonnet research options. Unset = Claude is off and the worker tiers
+      // stay on Gemini (see LlmService).
+      apiKey: process.env.ANTHROPIC_API_KEY,
+      maxRetries: parseInt(process.env.ANTHROPIC_MAX_RETRIES || '2', 10),
+      models: {
+        deep: process.env.ANTHROPIC_MODEL_DEEP || 'claude-opus-5-5',
+        high: process.env.ANTHROPIC_MODEL_DEEP || 'claude-opus-5-5',
+        medium: process.env.ANTHROPIC_MODEL_MEDIUM || 'claude-sonnet-5-5',
+        low: process.env.ANTHROPIC_MODEL_WORKER || 'claude-haiku-5-5',
+        extraction: process.env.ANTHROPIC_MODEL_WORKER || 'claude-haiku-5-5',
+        cron: process.env.ANTHROPIC_MODEL_WORKER || 'claude-haiku-5-5',
+        summary: process.env.ANTHROPIC_MODEL_WORKER || 'claude-haiku-5-5',
+        recommendation:
+          process.env.ANTHROPIC_MODEL_WORKER || 'claude-haiku-5-5',
+        scoring: process.env.ANTHROPIC_MODEL_WORKER || 'claude-haiku-5-5',
+      },
+    },
     llm: {
+      // Provider for background work (extraction, scoring, summaries,
+      // recommendations, scans). 'anthropic' = Claude Haiku / Sonnet; falls
+      // back to Gemini when ANTHROPIC_API_KEY is not set.
+      workerProvider: process.env.LLM_WORKER_PROVIDER || 'anthropic',
       // Hard daily cap on free-tier (primary-key) flash-lite calls. Kept below
       // Google's 500/day free quota so background/cron research stops on its
       // own and never escalates to the billed secondary key. DB-backed counter
@@ -116,7 +140,7 @@ export default () => {
       // Defaults to 7 days ("raz za tyzden").
       maxAgeHours: parseInt(process.env.RRSCORE_MAX_AGE_HOURS || '168', 10),
       batchSize: parseInt(process.env.RRSCORE_BATCH_SIZE || '50', 10),
-      provider: process.env.RRSCORE_PROVIDER || 'gemini',
+      provider: process.env.RRSCORE_PROVIDER || 'anthropic',
     },
     marketData: {
       stalePriceMinutes: parseInt(

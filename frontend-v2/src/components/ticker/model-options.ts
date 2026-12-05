@@ -1,9 +1,10 @@
 export type ModelTier = 'low' | 'medium' | 'high' | 'deep';
+export type ResearchProvider = 'gemini' | 'anthropic' | 'openai' | 'ensemble';
 
 export interface ModelOption {
     key: string;
     label: string;
-    provider: 'gemini' | 'openai' | 'ensemble';
+    provider: ResearchProvider;
     quality: ModelTier;
     speed: string;
     accuracy: string;
@@ -11,59 +12,39 @@ export interface ModelOption {
     defaultQuestion?: string;
 }
 
+// Research: Claude Sonnet 5.5 for everyone (the free-tier option), and the
+// two Pro options, Claude Opus 5.5 and Gemini 4 Neon. Older Gemini keys
+// (flash-lite, flash, argon) are still understood by the backend, so notes and
+// links that carry them keep working.
 export const MODEL_OPTIONS: ModelOption[] = [
     {
-        key: 'gemini-3.5-flash-lite',
-        label: 'Gemini 3.5 Flash Lite',
-        provider: 'gemini',
-        quality: 'low',
-        speed: '≈3s',
-        accuracy: 'Efficient',
-        description: 'Ultra-fast and cost-effective for quick summaries. Generous free tier (500/day).',
-        defaultQuestion: 'Give me a quick summary for {ticker}',
-    },
-    {
-        key: 'gemini-3.8-flash',
-        label: 'Gemini 3.8 Flash',
-        provider: 'gemini',
+        key: 'claude-sonnet-5-5',
+        label: 'Claude Sonnet 5.5',
+        provider: 'anthropic',
         quality: 'medium',
-        speed: '≈6s',
+        speed: '≈20s',
         accuracy: 'Balanced',
-        description: 'Next-gen intelligence, ideal for regular updates and news.',
+        description: 'Fast, thorough research with live web search. Included in the free plan.',
         defaultQuestion: 'Give me a concise but detailed analysis for {ticker}',
     },
-    /*
     {
-        key: 'gpt-4.1-mini',
-        label: 'GPT-4.1 Mini',
-        provider: 'openai',
-        quality: 'medium',
-        speed: '≈11s',
-        accuracy: 'Balanced',
-        description: 'Balanced speed vs. thoroughness for routine updates.',
-        defaultQuestion: 'Summarize the latest investment view on {ticker}.',
-    },
-    */
-    {
-        key: 'gemini-4-argon',
-        label: 'Gemini 4 Argon',
-        provider: 'gemini',
+        key: 'claude-opus-5-5',
+        label: 'Claude Opus 5.5',
+        provider: 'anthropic',
         quality: 'deep',
-        speed: '≈18s',
+        speed: '≈60s',
         accuracy: 'Maximum Depth',
-        description: 'Optimal for deep research and complex reasoning tasks.',
+        description: "Anthropic's flagship for deep research and complex reasoning.",
         defaultQuestion: 'Conduct a comprehensive deep dive into {ticker}, analyzing risks, catalysts, and competitive landscape.',
     },
-    /*
     {
-        key: 'gpt-5.1',
-        label: 'GPT-5.1',
-        provider: 'openai',
+        key: 'gemini-4-neon',
+        label: 'Gemini 4 Neon',
+        provider: 'gemini',
         quality: 'deep',
-        speed: '≈18s',
-        accuracy: 'High precision',
-        description: 'OpenAI flagship for detailed thesis generation.',
-        defaultQuestion: 'Generate a high-precision research brief for {ticker}.',
+        speed: '≈30s',
+        accuracy: 'Maximum Depth',
+        description: "Google's newest flagship, grounded in Google Search.",
+        defaultQuestion: 'Conduct a comprehensive deep dive into {ticker}, analyzing risks, catalysts, and competitive landscape.',
     },
-    */
 ];

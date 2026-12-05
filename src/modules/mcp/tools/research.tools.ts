@@ -45,9 +45,11 @@ export class ResearchTools {
         .min(1)
         .describe('The research question to answer.'),
       provider: z
-        .enum(['gemini', 'openai', 'ensemble'])
+        .enum(['gemini', 'anthropic', 'openai', 'ensemble'])
         .default('gemini')
-        .describe('LLM provider. "ensemble" costs more. Defaults to gemini.'),
+        .describe(
+          'LLM provider. "anthropic" = Claude (deep: Opus 5.5, medium: Sonnet 5.5), "gemini" (deep: Gemini 4 Neon). "ensemble" costs more. Defaults to gemini.',
+        ),
       quality: z
         .enum(['low', 'medium', 'high', 'deep'])
         .default('deep')
@@ -58,7 +60,7 @@ export class ResearchTools {
     args: {
       tickers: string[];
       question: string;
-      provider: 'gemini' | 'openai' | 'ensemble';
+      provider: 'gemini' | 'anthropic' | 'openai' | 'ensemble';
       quality: 'low' | 'medium' | 'high' | 'deep';
     },
     _ctx: unknown,
