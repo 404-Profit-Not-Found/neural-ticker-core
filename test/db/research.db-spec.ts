@@ -63,6 +63,7 @@ describeDb(
               relations: ['scenarios', 'qualitative_factors', 'catalysts'],
             }),
         } as any,
+        {} as any, // stockTwitsService
       );
       // Keep the single-ticker snapshot on what is stored (no data providers).
       jest

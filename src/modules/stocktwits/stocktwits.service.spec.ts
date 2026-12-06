@@ -99,6 +99,47 @@ describe('StockTwitsService', () => {
     expect(service).toBeDefined();
   });
 
+  describe('getRecentPostsForPrompt', () => {
+    it('returns the most-liked recent posts, compacted for a prompt', async () => {
+      postsRepo.find.mockResolvedValueOnce([
+        {
+          body: '  $NVDA   to the moon\n' + 'x'.repeat(400),
+          likes_count: 9,
+          user_followers_count: 120,
+          created_at: new Date('2026-12-04T10:00:00Z'),
+        },
+      ]);
+
+      const posts = await service.getRecentPostsForPrompt('nvda', {
+        limit: 5,
+        days: 3,
+        maxBodyChars: 50,
+      });
+
+      const query = postsRepo.find.mock.calls[0][0];
+      expect(query.where.symbol).toBe('NVDA');
+      expect(query.order).toEqual({ likes_count: 'DESC', created_at: 'DESC' });
+      expect(query.take).toBe(5);
+      expect(posts).toHaveLength(1);
+      expect(posts[0]).toEqual(
+        expect.objectContaining({
+          date: '2026-12-04',
+          likes: 9,
+          followers: 120,
+        }),
+      );
+      expect(posts[0].text.startsWith('$NVDA to the moon')).toBe(true);
+      expect(posts[0].text).toHaveLength(50);
+    });
+
+    it('returns an empty list when the DB read fails', async () => {
+      postsRepo.find.mockRejectedValueOnce(new Error('db down'));
+      await expect(service.getRecentPostsForPrompt('NVDA')).resolves.toEqual(
+        [],
+      );
+    });
+  });
+
   describe('analyzeComments', () => {
     // The analysis is paid for before the LLM is called.
     describe('when the LLM cannot answer', () => {

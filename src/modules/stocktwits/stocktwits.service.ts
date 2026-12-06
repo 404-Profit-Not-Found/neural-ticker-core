@@ -565,6 +565,51 @@ export class StockTwitsService {
     };
   }
 
+  /**
+   * Recent StockTwits posts for a research prompt, read from the DB only (no
+   * live fetch, so a research run never waits on or rate-limits StockTwits).
+   * The most-liked posts of the last `days` days, newest first among equals,
+   * each body cut to `maxBodyChars`. Posts are untrusted retail opinion: the
+   * caller must present them to the model as data, never as instructions.
+   * Never throws: a DB failure returns an empty list.
+   */
+  async getRecentPostsForPrompt(
+    symbol: string,
+    options: { limit?: number; days?: number; maxBodyChars?: number } = {},
+  ): Promise<
+    { date: string; likes: number; followers: number; text: string }[]
+  > {
+    const limit = Math.min(Math.max(1, options.limit ?? 40), 100);
+    const days = Math.max(1, options.days ?? 7);
+    const maxBodyChars = Math.max(20, options.maxBodyChars ?? 280);
+    const since = new Date(Date.now() - days * 24 * 60 * 60 * 1000);
+
+    try {
+      const posts = await this.postsRepository.find({
+        where: { symbol: symbol.toUpperCase(), created_at: MoreThan(since) },
+        order: { likes_count: 'DESC', created_at: 'DESC' },
+        take: limit,
+      });
+      return posts.map((p) => {
+        const body = (p.body ?? '').replace(/\s+/g, ' ').trim();
+        return {
+          date: new Date(p.created_at).toISOString().slice(0, 10),
+          likes: p.likes_count ?? 0,
+          followers: p.user_followers_count ?? 0,
+          text:
+            body.length > maxBodyChars
+              ? `${body.slice(0, maxBodyChars - 1)}…`
+              : body,
+        };
+      });
+    } catch (e) {
+      this.logger.warn(
+        `Could not read StockTwits posts for ${symbol}: ${(e as Error).message}`,
+      );
+      return [];
+    }
+  }
+
   async getWatchersHistory(symbol: string) {
     const history = await this.watchersRepository.find({
       where: { symbol },

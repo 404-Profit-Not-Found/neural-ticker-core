@@ -3,7 +3,7 @@ import { Test, TestingModule } from '@nestjs/testing';
 import { getRepositoryToken } from '@nestjs/typeorm';
 import { NotFoundException } from '@nestjs/common';
 import * as crypto from 'crypto';
-import { ResearchService } from './research.service';
+import { ResearchService, DEEP_RESEARCH_GUIDANCE } from './research.service';
 import {
   ResearchNote,
   ResearchStatus,
@@ -16,6 +16,7 @@ import { MarketDataService } from '../market-data/market-data.service';
 import { UsersService } from '../users/users.service';
 import { CreditService } from '../users/credit.service'; // Added
 import { RiskRewardService } from '../risk-reward/risk-reward.service';
+import { StockTwitsService } from '../stocktwits/stocktwits.service';
 import { TickersService } from '../tickers/tickers.service';
 import { ConfigService } from '@nestjs/config';
 import { NotificationsService } from '../notifications/notifications.service';
@@ -107,6 +108,10 @@ describe('ResearchService', () => {
 
   const mockWebPushService = {
     sendToUser: jest.fn().mockResolvedValue(undefined),
+  };
+
+  const mockStockTwitsService = {
+    getRecentPostsForPrompt: jest.fn().mockResolvedValue([]),
   };
 
   const mockWatchlistService = {
@@ -211,6 +216,7 @@ describe('ResearchService', () => {
         { provide: CreditService, useValue: mockCreditService },
         { provide: PortfolioService, useValue: mockPortfolioService },
         { provide: TickersService, useValue: mockTickersService },
+        { provide: StockTwitsService, useValue: mockStockTwitsService },
         {
           provide: ConfigService,
           useValue: {
@@ -1395,6 +1401,101 @@ describe('ResearchService', () => {
     // Research is paid for up front (the controller / MCP tool deducts, then
     // dispatches). When it fails because no LLM answer could be had, the
     // credits go back; any other failure is as before.
+    // Issue #56: a deep run ignores earlier research and reads StockTwits.
+    describe('research context by tier', () => {
+      const snapshot = () => ({
+        ticker: { symbol: 'NVDA' },
+        latestPrice: { close: 120 },
+        fundamentals: { pe_ratio: 40 },
+        aiAnalysis: { overall_score: 7, red_flags: ['old view'] },
+        news: { summary: 'Earlier research title' },
+        counts: { research: 3 },
+      });
+      const posts = [
+        { date: '2026-12-01', likes: 12, followers: 900, text: 'bullish' },
+      ];
+      const run = async (quality: string) => {
+        const note: any = {
+          id: '88',
+          tickers: ['NVDA'],
+          question: 'q',
+          quality,
+          provider: 'anthropic',
+          user_id: null,
+        };
+        mockRepo.findOne.mockResolvedValue(note);
+        mockRepo.save.mockImplementation((n: any) => Promise.resolve(n));
+        mockMarketDataService.getSnapshot.mockResolvedValue(snapshot());
+        mockRiskRewardService.getLatestScore.mockResolvedValue({
+          overall_score: 7,
+          scenarios: [],
+        });
+        mockStockTwitsService.getRecentPostsForPrompt.mockResolvedValue(posts);
+        mockLlmService.generateResearch.mockResolvedValue({
+          answerMarkdown: 'done',
+          models: ['m'],
+        });
+        await service.processTicket('88');
+        return mockLlmService.generateResearch.mock.calls[0][0];
+      };
+
+      it('deep: no earlier research in the context, StockTwits posts instead', async () => {
+        const prompt = await run('deep');
+        const ctx = prompt.numericContext.NVDA;
+
+        expect(ctx.aiAnalysis).toBeUndefined();
+        expect(ctx.news).toBeUndefined();
+        expect(ctx.risk_reward).toBeUndefined();
+        expect(mockRiskRewardService.getLatestScore).not.toHaveBeenCalled();
+        expect(ctx.fundamentals).toEqual({ pe_ratio: 40 });
+        expect(ctx.stocktwits_posts).toEqual(posts);
+        expect(
+          mockStockTwitsService.getRecentPostsForPrompt,
+        ).toHaveBeenCalledWith('NVDA', { limit: 40, days: 7 });
+        expect(prompt.question).toContain(DEEP_RESEARCH_GUIDANCE);
+      });
+
+      it('deep with no stored posts: says so instead of an empty list', async () => {
+        mockStockTwitsService.getRecentPostsForPrompt.mockResolvedValue([]);
+        const note: any = {
+          id: '89',
+          tickers: ['NVDA'],
+          question: 'q',
+          quality: 'deep',
+          provider: 'anthropic',
+          user_id: null,
+        };
+        mockRepo.findOne.mockResolvedValue(note);
+        mockRepo.save.mockImplementation((n: any) => Promise.resolve(n));
+        mockMarketDataService.getSnapshot.mockResolvedValue(snapshot());
+        mockLlmService.generateResearch.mockResolvedValue({
+          answerMarkdown: 'done',
+          models: ['m'],
+        });
+
+        await service.processTicket('89');
+
+        const ctx =
+          mockLlmService.generateResearch.mock.calls[0][0].numericContext.NVDA;
+        expect(ctx.stocktwits_posts).toMatch(/No StockTwits posts/);
+      });
+
+      it('lighter tiers keep the latest analysis and risk/reward, no StockTwits', async () => {
+        const prompt = await run('medium');
+        const ctx = prompt.numericContext.NVDA;
+
+        expect(ctx.aiAnalysis).toEqual(snapshot().aiAnalysis);
+        expect(ctx.risk_reward).toEqual(
+          expect.objectContaining({ overall_score: 7 }),
+        );
+        expect(ctx.stocktwits_posts).toBeUndefined();
+        expect(
+          mockStockTwitsService.getRecentPostsForPrompt,
+        ).not.toHaveBeenCalled();
+        expect(prompt.question).not.toContain('RETAIL SENTIMENT');
+      });
+    });
+
     describe('a paid ticket that fails', () => {
       const arrange = (user_id: string | null, failure: unknown) => {
         const note: any = {

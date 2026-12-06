@@ -199,7 +199,9 @@ describe('QualityScoringService', () => {
     });
 
     it('derives rarity from the score bands', () => {
-      expect(rarity(0)).toBe('Common');
+      expect(rarity(0)).toBe('Poor');
+      expect(rarity(25)).toBe('Poor');
+      expect(rarity(25.5)).toBe('Common');
       expect(rarity(40)).toBe('Common');
       expect(rarity(41)).toBe('Uncommon');
       expect(rarity(70)).toBe('Uncommon');

@@ -484,6 +484,7 @@ describeDb('ticker creation (real PostgreSQL)', () => {
         {} as any,
         {} as any,
         {} as any,
+        {} as any, // stockTwitsService
       );
       jest.spyOn(service, 'processTicket').mockImplementation(async () => {
         await pause(15);
