@@ -115,6 +115,8 @@ describe('AnthropicProvider', () => {
       }),
     ]);
     expect(sent().fallbacks).toBe('default');
+    // Search iterations re-read the prefix: cached.
+    expect(sent().cache_control).toEqual({ type: 'ephemeral' });
     expect(result).toMatchObject({
       provider: 'anthropic',
       models: [CLAUDE_OPUS_MODEL],
@@ -136,6 +138,8 @@ describe('AnthropicProvider', () => {
     expect(sent().model).toBe(CLAUDE_HAIKU_MODEL);
     expect(sent().tools).toBeUndefined();
     expect(sent().fallbacks).toBeUndefined();
+    // One-shot call: a cache write would only add cost.
+    expect(sent().cache_control).toBeUndefined();
   });
 
   it('resumes a paused search turn by sending it back unchanged', async () => {

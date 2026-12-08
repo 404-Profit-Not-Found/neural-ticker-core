@@ -134,6 +134,8 @@ export class AnthropicProvider implements ILlmProvider {
     const modelsUsed = new Set<string>();
     let tokensIn = 0;
     let tokensOut = 0;
+    let cacheRead = 0;
+    let cacheWrite = 0;
     let container: string | undefined;
 
     this.logger.log(`Claude request: ${model} (tier ${quality})`);
@@ -145,6 +147,15 @@ export class AnthropicProvider implements ILlmProvider {
         system,
         messages,
         ...(tools.length ? { tools } : {}),
+        // Prompt caching, only for the web-search tiers. One research call
+        // runs several search iterations inside the API, and each iteration
+        // re-reads the whole prefix (system, question, earlier search results).
+        // With caching on, those re-reads bill at the cache-read rate and the
+        // API adds its own cache writes after each search result. One-shot text
+        // tiers stay uncached: a cache write there would cost 1.25x for nothing.
+        ...(tools.length
+          ? { cache_control: { type: 'ephemeral' as const } }
+          : {}),
         // Thinking is adaptive by default; show the summary for research so
         // the note can keep its "thinking process".
         ...(isLocalText
@@ -169,6 +180,8 @@ export class AnthropicProvider implements ILlmProvider {
         (response.usage.cache_read_input_tokens ?? 0) +
         (response.usage.cache_creation_input_tokens ?? 0);
       tokensOut += response.usage.output_tokens ?? 0;
+      cacheRead += response.usage.cache_read_input_tokens ?? 0;
+      cacheWrite += response.usage.cache_creation_input_tokens ?? 0;
       if (response.container?.id) container = response.container.id;
 
       for (const block of response.content) {
@@ -200,6 +213,10 @@ export class AnthropicProvider implements ILlmProvider {
       // API resumes where it stopped.
       messages.push({ role: 'assistant', content: response.content });
     }
+
+    this.logger.log(
+      `Claude usage: ${model} (tier ${quality}) in=${tokensIn} (cache read ${cacheRead}, cache write ${cacheWrite}) out=${tokensOut}`,
+    );
 
     // Keep the daily background cap meaningful: count research calls (not the
     // small local text tasks), as the Gemini free tier did.
