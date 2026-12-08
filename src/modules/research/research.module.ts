@@ -10,6 +10,7 @@ import { UsersModule } from '../users/users.module';
 import { WatchlistModule } from '../watchlist/watchlist.module';
 import { RiskRewardModule } from '../risk-reward/risk-reward.module';
 import { PortfolioModule } from '../portfolio/portfolio.module';
+import { StockTwitsModule } from '../stocktwits/stocktwits.module';
 
 import { NotificationsModule } from '../notifications/notifications.module';
 import { WebPushModule } from '../web-push/web-push.module';
@@ -27,6 +28,7 @@ import { PublicViewController } from './public-view.controller';
     forwardRef(() => RiskRewardModule),
     forwardRef(() => WatchlistModule),
     forwardRef(() => PortfolioModule),
+    forwardRef(() => StockTwitsModule),
     NotificationsModule,
     WebPushModule,
   ],

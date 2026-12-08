@@ -81,7 +81,7 @@ export interface ResearchItem {
     tokens_in?: number;
     tokens_out?: number;
     updated_at?: string;
-    rarity?: string; // e.g. 'Common', 'Uncommon', 'Rare', 'Epic', 'Legendary'
+    rarity?: string; // 'Poor', 'Common', 'Uncommon', 'Rare', 'Epic' or 'Legendary'
 }
 
 export interface TickerData {

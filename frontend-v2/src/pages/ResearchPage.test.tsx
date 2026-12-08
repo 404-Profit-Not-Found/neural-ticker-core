@@ -120,6 +120,26 @@ describe('ResearchPage', () => {
       grounding_metadata: { groundingChunks: [{ web: { title: 'sec.gov', uri: 'https://www.sec.gov/x' } }, { web: { title: 'no url' } }] },
     };
 
+    it('shows the research tier as a labelled tag with its quality score', async () => {
+      renderNote({ ...completed, quality_score: 97.4 });
+      await screen.findByRole('heading', { level: 1 });
+      const tag = screen.getByText('Legendary');
+      expect(tag.closest('[data-tier]')).toHaveAttribute('data-tier', 'Legendary');
+      expect(tag.closest('[data-tier]')).toHaveAttribute('title', 'Legendary research tier (Gold) · quality 97/100');
+    });
+
+    it('shows the lowest tier as Poor (gray)', async () => {
+      renderNote({ ...completed, rarity: 'Poor' });
+      await screen.findByRole('heading', { level: 1 });
+      expect(screen.getByText('Poor').closest('[data-tier]')).toHaveAttribute('title', 'Poor research tier (Gray)');
+    });
+
+    it('shows no tier tag for a manual upload', async () => {
+      renderNote({ ...completed, provider: 'manual' });
+      await screen.findByRole('heading', { level: 1 });
+      expect(document.querySelector('[data-tier]')).toBeNull();
+    });
+
     it('uses the note title as the one page heading', async () => {
       renderNote(completed);
       const h1 = await screen.findByRole('heading', { level: 1 });

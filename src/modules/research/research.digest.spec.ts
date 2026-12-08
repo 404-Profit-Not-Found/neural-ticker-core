@@ -1,6 +1,7 @@
 import { Test, TestingModule } from '@nestjs/testing';
 import { getRepositoryToken } from '@nestjs/typeorm';
 import { ResearchService } from './research.service';
+import { StockTwitsService } from '../stocktwits/stocktwits.service';
 import { ResearchNote, ResearchStatus } from './entities/research-note.entity';
 import { LlmService } from '../llm/llm.service';
 import { LlmBudgetService } from '../llm/llm-budget.service';
@@ -104,6 +105,7 @@ describe('ResearchService - Digest', () => {
           useValue: { addCredits: jest.fn(), deductCredits: jest.fn() },
         },
         { provide: TickersService, useValue: mockTickersService },
+        { provide: StockTwitsService, useValue: {} },
       ],
     }).compile();
 

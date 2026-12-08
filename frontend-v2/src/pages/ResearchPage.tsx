@@ -13,7 +13,7 @@ import { Tabs, TabsContent, TabsList, TabsTrigger } from '../components/ui/tabs'
 import { Panel, PanelHeader, PanelBody, Led } from '../components/ui/panel';
 import { EmptyState } from '../components/ui/empty-state';
 import { Skeleton } from '../components/ui/skeleton';
-import { ModelBadge } from '../components/ui/model-badge';
+import { ModelBadge, ResearchTierBadge } from '../components/ui/model-badge';
 import { SharePopover } from '../components/common/SharePopover';
 import { Markdown } from '../components/common/Markdown';
 import { extractHeadings } from '../components/common/markdown-utils';
@@ -45,6 +45,8 @@ interface ResearchNote {
     tokens_out?: number;
     numeric_context?: Record<string, unknown>;
     rarity?: string;
+    quality_score?: number | string | null;
+    provider?: string;
 }
 
 const TAB = 'max-lg:min-h-11 gap-2';
@@ -216,6 +218,7 @@ export function ResearchPage() {
                             <time dateTime={isoDateTime(note.created_at)} title={formatDateTime(note.created_at)} className="num whitespace-nowrap">
                                 {formatRelative(note.created_at)}
                             </time>
+                            {isComplete && note.provider !== 'manual' && <ResearchTierBadge rarity={note.rarity} score={note.quality_score} />}
                             {isComplete && model && <ModelBadge model={model} rarity={note.rarity} />}
                             {isComplete && tokens > 0 && <span className="num whitespace-nowrap">{formatCount(tokens)} tokens</span>}
                             <span className="num hidden whitespace-nowrap sm:inline">Note #{note.id}</span>

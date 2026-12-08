@@ -1,7 +1,18 @@
 import { Injectable, Logger } from '@nestjs/common';
 import { LlmService } from '../llm/llm.service';
 
-export type Rarity = 'Common' | 'Uncommon' | 'Rare' | 'Epic' | 'Legendary';
+/**
+ * Research tiers, lowest first, with the colour the app shows for each:
+ * Poor (gray), Common (white), Uncommon (green), Rare (blue), Epic (purple),
+ * Legendary (gold).
+ */
+export type Rarity =
+  | 'Poor'
+  | 'Common'
+  | 'Uncommon'
+  | 'Rare'
+  | 'Epic'
+  | 'Legendary';
 
 export interface QualityScore {
   score: number;
@@ -62,7 +73,8 @@ export class QualityScoringService {
       - 90-100: "Legendary" / Institutional Grade. Looks like a Goldman Sachs deep dive. Perfect data density.
 
       RARITY TIERS (Strict but fair):
-      - Common: 0-40
+      - Poor: 0-25 (Thin, generic, or mostly unsupported)
+      - Common: 26-40
       - Uncommon: 41-70
       - Rare: 71-85 (Solid professional work)
       - Epic: 86-95 (Exceptional depth)
@@ -71,7 +83,7 @@ export class QualityScoringService {
       RETURN JSON object (TOON syntax allowed):
       {
         "score": number, // Weighted average, 1 decimal place allowed
-        "rarity": "Common" | "Uncommon" | "Rare" | "Epic" | "Legendary",
+        "rarity": "Poor" | "Common" | "Uncommon" | "Rare" | "Epic" | "Legendary",
         "details": {
           "riskRewardAnalysis": number,
           "hallucinationCheck": number,
@@ -174,9 +186,11 @@ export class QualityScoringService {
    * Re-derive the rarity tier from the (clamped) score so persisted rarity is
    * always internally consistent with the score, regardless of what the model
    * claimed. Bands mirror the rubric prompt:
-   *   Common 0-40, Uncommon 41-70, Rare 71-85, Epic 86-95, Legendary 96-100.
+   *   Poor 0-25, Common 26-40, Uncommon 41-70, Rare 71-85, Epic 86-95,
+   *   Legendary 96-100.
    */
   private deriveRarity(score: number): Rarity {
+    if (score <= 25) return 'Poor';
     if (score <= 40) return 'Common';
     if (score <= 70) return 'Uncommon';
     if (score <= 85) return 'Rare';

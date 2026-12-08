@@ -118,6 +118,7 @@ describe('SQL shape: client-facing reads never select private user columns', () 
         {} as any, // tickersService
         {} as any, // marketDataService
         {} as any, // riskRewardService
+        {} as any, // stockTwitsService
       );
     });
 
