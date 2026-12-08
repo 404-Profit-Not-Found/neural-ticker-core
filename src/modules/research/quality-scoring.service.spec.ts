@@ -96,6 +96,57 @@ describe('QualityScoringService', () => {
     }
   });
 
+  it('reads an overall score given on the 0-10 scale as the weighted criteria x10', async () => {
+    (llmService.generateResearch as jest.Mock).mockResolvedValue({
+      answerMarkdown: JSON.stringify({
+        score: 7.8,
+        rarity: 'Rare',
+        details: {
+          riskRewardAnalysis: 8,
+          hallucinationCheck: 7,
+          insightDensity: 8,
+          comprehensive: 8,
+          reasoning: 'Solid.',
+        },
+      }),
+    });
+    const result = await service.score('content');
+    expect(result.ok).toBe(true);
+    if (result.ok) {
+      expect(result.score).toBe(78);
+      expect(result.rarity).toBe('Rare');
+    }
+  });
+
+  it('scales a 0-10 overall score by 10 when the criteria are missing', async () => {
+    (llmService.generateResearch as jest.Mock).mockResolvedValue({
+      answerMarkdown: '{"score": 6.5, "rarity": "Uncommon", "details": {}}',
+    });
+    const result = await service.score('content');
+    expect(result.ok && result.score).toBe(65);
+  });
+
+  it('keeps a genuinely poor note poor', async () => {
+    (llmService.generateResearch as jest.Mock).mockResolvedValue({
+      answerMarkdown: JSON.stringify({
+        score: 8,
+        rarity: 'Poor',
+        details: {
+          riskRewardAnalysis: 1,
+          hallucinationCheck: 0.5,
+          insightDensity: 1,
+          comprehensive: 0.5,
+        },
+      }),
+    });
+    const result = await service.score('content');
+    expect(result.ok).toBe(true);
+    if (result.ok) {
+      expect(result.score).toBe(8);
+      expect(result.rarity).toBe('Poor');
+    }
+  });
+
   it('should handle loose JSON parsing from LLM', async () => {
     const mockReponse = {
       answerMarkdown:

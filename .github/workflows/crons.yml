@@ -137,3 +137,12 @@ jobs:
           curl --fail-with-body --show-error -sS -X POST "${{ vars.CLOUD_RUN_URL }}/api/v1/jobs/process-requests" \
             -H "X-Cron-Secret:${{ secrets.CRON_SECRET }}" \
             -H "Content-Type:application/json"
+
+      # Grades research notes left without a usable grade (scoring failed, or
+      # scored on the wrong scale by the Haiku scorer before the fix), 20 per
+      # call, each note once. Answers fast with nothing to do.
+      - name: Rescore Ungraded Research
+        run: |
+          curl --fail-with-body --show-error -sS -X POST "${{ vars.CLOUD_RUN_URL }}/api/v1/jobs/rescore-research" \
+            -H "X-Cron-Secret:${{ secrets.CRON_SECRET }}" \
+            -H "Content-Type:application/json"

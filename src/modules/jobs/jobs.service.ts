@@ -60,6 +60,11 @@ export class JobsService {
     }
   }
 
+  /** One batch of the research rescore (see ResearchService.rescoreUngradedNotes). */
+  async rescoreResearchQuality() {
+    return this.researchService.rescoreUngradedNotes(20);
+  }
+
   @Cron(CronExpression.EVERY_HOUR)
   private async syncStockTwitsPostsCron() {
     if (!this.isDevMode) return;
