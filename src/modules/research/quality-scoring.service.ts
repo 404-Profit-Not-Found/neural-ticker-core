@@ -80,9 +80,13 @@ export class QualityScoringService {
       - Epic: 86-95 (Exceptional depth)
       - Legendary: 96-100 (World-class, actionable alpha)
 
-      RETURN JSON object (TOON syntax allowed):
+      SCALES: each "details" criterion is 0-10; the overall "score" is 0-100
+      (the weighted average of the criteria times 10, e.g. criteria averaging
+      7.8 give a score of 78). Never give the overall score on the 0-10 scale.
+
+      RETURN ONLY a JSON object, no other text:
       {
-        "score": number, // Weighted average, 1 decimal place allowed
+        "score": number, // 0-100 overall, 1 decimal place allowed
         "rarity": "Poor" | "Common" | "Uncommon" | "Rare" | "Epic" | "Legendary",
         "details": {
           "riskRewardAnalysis": number,
@@ -134,15 +138,21 @@ export class QualityScoringService {
         scoreData.score = parseFloat(scoreData.score);
       }
 
-      // Validate schema loosely
-      if (typeof scoreData.score !== 'number' || !scoreData.rarity) {
+      // Validate schema loosely. The model's own rarity is not needed: it is
+      // re-derived from the score below.
+      if (
+        typeof scoreData.score !== 'number' ||
+        !Number.isFinite(scoreData.score)
+      ) {
         this.logger.error(
           `Invalid Schema Recieved: ${JSON.stringify(scoreData)}`,
         );
         throw new Error('Invalid JSON schema from scoring service');
       }
 
-      const score = this.clampScore(scoreData.score);
+      const score = this.clampScore(
+        this.normalizeScale(scoreData.score, scoreData.details),
+      );
       return {
         ok: true,
         score,
@@ -180,6 +190,37 @@ export class QualityScoringService {
     const num = typeof value === 'number' ? value : Number(value);
     if (!Number.isFinite(num)) return 0;
     return Math.min(100, Math.max(0, num));
+  }
+
+  /**
+   * Put an overall score on the 0-100 scale. The rubric grades each criterion
+   * 0-10, and Claude Haiku (the scorer since the switch from Gemini Flash
+   * Lite) can answer the overall score on that same 0-10 scale, so a solid
+   * 7.8 would be stored as a "Poor" 8/100. A score of 10 or
+   * less is read as 0-10 when the criteria agree (they are all 0-10 too): the
+   * score is then the rubric's weighted average of the criteria, times 10, or
+   * the score itself times 10 when the criteria are missing.
+   */
+  private normalizeScale(score: number, details: any): number {
+    if (score > 10) return score;
+
+    const keys = [
+      ['riskRewardAnalysis', 0.3],
+      ['hallucinationCheck', 0.2],
+      ['insightDensity', 0.3],
+      ['comprehensive', 0.2],
+    ] as const;
+    const values = keys.map(([k]) => Number(details?.[k]));
+    const haveCriteria = values.every(
+      (v) => Number.isFinite(v) && v >= 0 && v <= 10,
+    );
+    if (haveCriteria) {
+      const weighted = keys.reduce((sum, [, w], i) => sum + w * values[i], 0);
+      // A note that really is that bad has criteria near 0-1 too, so this
+      // keeps a genuine 5/100 at about 5.
+      return Math.round(weighted * 100) / 10;
+    }
+    return score * 10;
   }
 
   /**

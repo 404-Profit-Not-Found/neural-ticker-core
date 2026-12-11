@@ -35,7 +35,13 @@ export type EnrichmentStepStatus = 'ok' | 'failed' | 'skipped';
  */
 export type EnrichmentStatus = Partial<
   Record<
-    'title' | 'quality' | 'risk_analysis' | 'financials',
+    | 'title'
+    | 'quality'
+    | 'risk_analysis'
+    | 'financials'
+    // Set once the rescore job (ResearchService.rescoreUngradedNotes) has
+    // graded the note again, so it is never picked twice.
+    | 'quality_rescore',
     EnrichmentStepStatus
   >
 >;

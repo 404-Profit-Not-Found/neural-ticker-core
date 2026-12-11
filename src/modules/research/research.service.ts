@@ -1330,6 +1330,74 @@ Title:`;
     await this.failStuckTickets(60);
   }
 
+  /**
+   * Grade again the generated notes that have no usable grade: the ones whose
+   * scoring failed (quality_score NULL), and those scored since the scorer
+   * moved to Claude Haiku (first seen 2026-12-05) with 10 or less, which is what an
+   * overall score answered on the criteria's 0-10 scale became (see
+   * QualityScoringService.normalizeScale). Each note is tried once: the outcome
+   * is recorded in enrichment_status.quality_rescore. Newest first, a few at a
+   * time, so a cron call stays inside the request timeout. No credits move:
+   * generated notes never earn any.
+   */
+  async rescoreUngradedNotes(
+    limit = 20,
+  ): Promise<{ picked: number; scored: number; failed: number }> {
+    const notes: ResearchNote[] = await this.noteRepo
+      .createQueryBuilder('n')
+      .select(['n.id', 'n.answer_markdown', 'n.enrichment_status'])
+      .addSelect('n.grounding_metadata')
+      .where('n.status = :status', { status: ResearchStatus.COMPLETED })
+      .andWhere('n.provider != :manual', { manual: LlmProvider.MANUAL })
+      .andWhere("coalesce(n.answer_markdown, '') != ''")
+      .andWhere(
+        "(n.quality_score IS NULL OR (n.quality_score <= 10 AND n.created_at >= '2026-12-04'))",
+      )
+      .andWhere("(n.enrichment_status ->> 'quality_rescore') IS NULL")
+      .orderBy('n.created_at', 'DESC')
+      .take(Math.max(1, Math.min(limit, 50)))
+      .getMany();
+
+    let scored = 0;
+    let failed = 0;
+    const CONCURRENCY = 5;
+    for (let i = 0; i < notes.length; i += CONCURRENCY) {
+      await Promise.all(
+        notes.slice(i, i + CONCURRENCY).map(async (note) => {
+          const judgment = await this.qualityScoringService.score(
+            note.answer_markdown,
+            { freeOnly: true },
+          );
+          const enrichment = {
+            ...(note.enrichment_status || {}),
+            quality_rescore: judgment.ok ? 'ok' : 'failed',
+          } as EnrichmentStatus;
+          if (!judgment.ok) {
+            failed++;
+            await this.noteRepo.update(note.id, {
+              enrichment_status: enrichment as any,
+            });
+            return;
+          }
+          scored++;
+          await this.noteRepo.update(note.id, {
+            quality_score: Math.round(judgment.score),
+            rarity: judgment.rarity,
+            enrichment_status: { ...enrichment, quality: 'ok' } as any,
+            grounding_metadata: {
+              ...(note.grounding_metadata || {}),
+              judgment_reasoning: judgment.details.reasoning,
+            } as any,
+          });
+        }),
+      );
+    }
+    this.logger.log(
+      `Rescored research notes: ${scored} graded, ${failed} failed, of ${notes.length}`,
+    );
+    return { picked: notes.length, scored, failed };
+  }
+
   async failStuckTickets(staleMinutes: number = 20): Promise<number> {
     const threshold = new Date(Date.now() - staleMinutes * 60 * 1000);
 

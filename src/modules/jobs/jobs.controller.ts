@@ -80,6 +80,17 @@ export class JobsController {
     return { message: 'Old research cleanup completed', stats: result };
   }
 
+  @Post('rescore-research')
+  @ApiOperation({
+    summary:
+      'Grade again research notes with no usable quality grade, a batch per call (Cron)',
+  })
+  @ApiResponse({ status: 200, description: 'Rescore batch completed' })
+  async rescoreResearch() {
+    const result = await this.jobsService.rescoreResearchQuality();
+    return { message: 'Rescore batch completed', stats: result };
+  }
+
   @Post('sync-research/:symbol')
   @ApiOperation({
     summary: 'Reprocess research + dedupe analyst ratings for a ticker',
